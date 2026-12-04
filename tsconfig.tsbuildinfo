@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/icons.tsx","./src/components/libraryview.tsx","./src/components/readerview.tsx","./src/components/tocsidebar.tsx","./src/hooks/usebooklayout.ts","./src/hooks/usetheme.ts","./src/lib/db.ts","./src/lib/pdf.ts","./src/lib/preferences.ts","./src/types/page-flip.d.ts"],"version":"5.9.3"}

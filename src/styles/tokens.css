@@ -1,0 +1,87 @@
+:root,
+[data-theme="light"] {
+  --bg: #f5f1e8;
+  --stage-bg: #ebe4d6;
+  --surface: #fbf8f2;
+  --surface-hover: #f0e9db;
+  --toolbar-bg: rgba(251, 248, 242, 0.92);
+  --text: #1f1c17;
+  --text-muted: #595247;
+  --accent: #7d3a20;
+  --accent-hover: #652d17;
+  --accent-text: #ffffff;
+  --border-subtle: rgba(31, 28, 23, 0.14);
+  --border-control: #8c8374;
+  --paper: #fdfbf6;
+  --paper-placeholder: #f2ece0;
+  --paper-shimmer: rgba(140, 131, 116, 0.16);
+  --spine-shadow: rgba(31, 28, 23, 0.16);
+  --book-shadow: 0 18px 44px rgba(31, 28, 23, 0.16), 0 4px 12px rgba(31, 28, 23, 0.08);
+  --panel-shadow: 0 10px 28px rgba(31, 28, 23, 0.14);
+  --error-text: #9e2622;
+  --error-bg: #fdf1f0;
+  --focus-ring: #7d3a20;
+}
+
+[data-theme="sepia"] {
+  --bg: #eadec7;
+  --stage-bg: #dfd0b3;
+  --surface: #f3ead7;
+  --surface-hover: #e5d7bd;
+  --toolbar-bg: rgba(243, 234, 215, 0.92);
+  --text: #291f14;
+  --text-muted: #574632;
+  --accent: #75361b;
+  --accent-hover: #5d2913;
+  --accent-text: #ffffff;
+  --border-subtle: rgba(41, 31, 20, 0.16);
+  --border-control: #85735c;
+  --paper: #f7efe0;
+  --paper-placeholder: #eadec7;
+  --paper-shimmer: rgba(133, 115, 92, 0.16);
+  --spine-shadow: rgba(41, 31, 20, 0.18);
+  --book-shadow: 0 18px 44px rgba(41, 31, 20, 0.18), 0 4px 12px rgba(41, 31, 20, 0.1);
+  --panel-shadow: 0 10px 28px rgba(41, 31, 20, 0.16);
+  --error-text: #91221e;
+  --error-bg: #faecea;
+  --focus-ring: #75361b;
+}
+
+[data-theme="dark"] {
+  --bg: #161615;
+  --stage-bg: #111110;
+  --surface: #22211f;
+  --surface-hover: #2d2b28;
+  --toolbar-bg: rgba(34, 33, 31, 0.92);
+  --text: #ede8de;
+  --text-muted: #a8a194;
+  --accent: #d98a5f;
+  --accent-hover: #e49d75;
+  --accent-text: #161615;
+  --border-subtle: rgba(237, 232, 222, 0.16);
+  --border-control: #757067;
+  --paper: #e6e0d4;
+  --paper-placeholder: #2a2825;
+  --paper-shimmer: rgba(168, 161, 148, 0.14);
+  --spine-shadow: rgba(0, 0, 0, 0.36);
+  --book-shadow: 0 22px 54px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --error-text: #f0827d;
+  --error-bg: #2e1d1c;
+  --focus-ring: #d98a5f;
+}
+
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius-paper: 2px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --transition-ui: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+}
