@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { searchEpubPages } from "../lib/epub";
 import { searchPdfDocument, type PDFDocumentProxy } from "../lib/pdf";
 import type { SearchResult } from "../types";
 import { IconClose } from "./Icons";
@@ -6,6 +7,7 @@ import { IconClose } from "./Icons";
 interface SearchPanelProps {
   open: boolean;
   pdfDoc: PDFDocumentProxy | null;
+  epubPagesText: string[];
   textCache: Map<number, string>;
   onSelectPage: (pageNumber: number) => void;
   onClose: () => void;
@@ -36,6 +38,7 @@ function HighlightSnippet({ snippet, query }: { snippet: string; query: string }
 export function SearchPanel({
   open,
   pdfDoc,
+  epubPagesText,
   textCache,
   onSelectPage,
   onClose,
@@ -68,8 +71,6 @@ export function SearchPanel({
 
   const handleSearch = async (event: FormEvent) => {
     event.preventDefault();
-    if (!pdfDoc) return;
-
     const trimmed = query.trim();
     abortRef.current?.abort();
     setSubmittedQuery(trimmed);
@@ -79,6 +80,14 @@ export function SearchPanel({
       setScanning(false);
       return;
     }
+
+    if (!pdfDoc && epubPagesText.length > 0) {
+      setResults(searchEpubPages(epubPagesText, trimmed));
+      setScanning(false);
+      return;
+    }
+
+    if (!pdfDoc) return;
 
     const controller = new AbortController();
     abortRef.current = controller;

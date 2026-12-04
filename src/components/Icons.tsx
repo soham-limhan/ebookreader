@@ -171,3 +171,36 @@ export function IconEdit() {
   );
 }
 
+export function IconSelectText() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 4h10" />
+      <path d="M10 4v16" />
+      <path d="M5 20h10" />
+      <path d="M18 11v9" />
+      <path d="M15 15h6" />
+    </svg>
+  );
+}
+
+export function IconGrid() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="6" height="7" rx="1" />
+      <rect x="14" y="4" width="6" height="7" rx="1" />
+      <rect x="4" y="14" width="6" height="7" rx="1" />
+      <rect x="14" y="14" width="6" height="7" rx="1" />
+    </svg>
+  );
+}
+
+export function IconDownload() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4 19h16" />
+    </svg>
+  );
+}
+

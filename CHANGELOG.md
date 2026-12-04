@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.0] - 2026-12-04
+
+### Added
+- Added client-side `.epub` unpacking, sanitization, TOC extraction, search, and dynamic page-size pagination (`jszip`, `src/lib/epub.ts`).
+- Added multi-file PDF/EPUB import queue and inline password unlock dialog for encrypted PDFs in `src/components/LibraryView.tsx` and `src/components/ReaderView.tsx`.
+- Added selectable `pdf.js` `TextLayer` (`H` shortcut), Amber/Sage/Terracotta text highlights, copy-to-clipboard selection bar, per-page margin notes, and Markdown annotation export (`src/components/TocSidebar.tsx`, `src/components/ReaderView.tsx`).
+- Added lazy thumbnail scrubber grid (`src/components/PageGridModal.tsx`, `P` shortcut) for both PDF and EPUB books.
+- Added whitespace margin trimming (`trimMargins`), configurable flip speeds (`classic`, `crisp`, `instant`), and optional Web Audio paper-turn sound (`src/lib/sound.ts`).
+- Added real local reading pace tracking (`readingTimeMs`, `pagesReadCount`), custom library shelves/tags, and JSON backup export/import (`src/lib/db.ts` schema `v3`).
+- Widened `.reader-toolbar` max-width (`src/styles/reader.css`) so all reader controls stay on a single row at desktop widths.
+
 ## [0.2.1] - 2026-12-04
 
 ### Fixed

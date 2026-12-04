@@ -1,5 +1,10 @@
 import * as pdfjsLib from "pdfjs-dist";
-import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import {
+  PasswordResponses,
+  TextLayer,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from "pdfjs-dist";
 import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
   PdfLoadError,
@@ -16,13 +21,20 @@ function mapPdfError(err: unknown): PdfLoadError {
   if (err instanceof PdfLoadError) {
     return err;
   }
-  const name = err instanceof Error ? err.name : "";
-  const message = err instanceof Error ? err.message : String(err);
+  const obj = err as { name?: string; code?: number; message?: string };
+  const name = obj?.name ?? "";
+  const message = obj?.message ?? String(err);
 
   if (name === "PasswordException" || /password/i.test(message)) {
+    if (obj?.code === PasswordResponses.INCORRECT_PASSWORD) {
+      return new PdfLoadError(
+        "password-incorrect",
+        "Incorrect password. Try again.",
+      );
+    }
     return new PdfLoadError(
-      "password",
-      "This PDF is password-protected. Unlock it before adding it to your library.",
+      "password-required",
+      "This PDF is password-protected. Enter its password to open it.",
     );
   }
 
@@ -43,10 +55,16 @@ function mapPdfError(err: unknown): PdfLoadError {
   );
 }
 
-export async function loadPdfFromBlob(blob: Blob): Promise<PDFDocumentProxy> {
+export async function loadPdfFromBlob(
+  blob: Blob,
+  password?: string,
+): Promise<PDFDocumentProxy> {
   try {
     const buffer = await blob.arrayBuffer();
-    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+    const loadingTask = pdfjsLib.getDocument({
+      data: new Uint8Array(buffer),
+      password,
+    });
     return await loadingTask.promise;
   } catch (err) {
     throw mapPdfError(err);
@@ -90,6 +108,63 @@ export async function renderCoverThumbnail(
   }
 }
 
+function cropWhitespaceCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const ctx = src.getContext("2d", { willReadFrequently: true });
+  if (!ctx || w < 20 || h < 20) return src;
+
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const step = Math.max(2, Math.floor(Math.min(w, h) / 260));
+
+  let minX = w;
+  let minY = h;
+  let maxX = 0;
+  let maxY = 0;
+
+  for (let y = 0; y < h; y += step) {
+    const rowOffset = y * w * 4;
+    for (let x = 0; x < w; x += step) {
+      const idx = rowOffset + x * 4;
+      if (data[idx] < 245 || data[idx + 1] < 245 || data[idx + 2] < 245) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX <= minX || maxY <= minY) return src;
+
+  const pad = Math.round(Math.min(w, h) * 0.03);
+  const sx = Math.max(0, minX - pad);
+  const sy = Math.max(0, minY - pad);
+  const sw = Math.min(w - sx, maxX - minX + pad * 2);
+  const sh = Math.min(h - sy, maxY - minY + pad * 2);
+
+  // Skip trimming if content already fills nearly the entire page.
+  if (sw > w * 0.9 && sh > h * 0.9) return src;
+
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const outCtx = out.getContext("2d", { alpha: false });
+  if (!outCtx) return src;
+
+  outCtx.fillStyle = "#ffffff";
+  outCtx.fillRect(0, 0, w, h);
+
+  const fitScale = Math.min((w * 0.94) / sw, (h * 0.94) / sh);
+  const dw = Math.round(sw * fitScale);
+  const dh = Math.round(sh * fitScale);
+  const dx = Math.round((w - dw) / 2);
+  const dy = Math.round((h - dh) / 2);
+
+  outCtx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+  return out;
+}
+
 export interface PageImageRenderHandle {
   promise: Promise<string | null>;
   cancel: () => void;
@@ -105,6 +180,7 @@ export function renderPageToObjectUrl(
   pageNumber: number,
   targetCssWidth: number,
   zoom = 1,
+  trimMargins = false,
 ): PageImageRenderHandle {
   let activeTask: RenderTask | null = null;
   let cancelled = false;
@@ -139,12 +215,17 @@ export function renderPageToObjectUrl(
       return null;
     }
 
+    const finalCanvas = trimMargins ? cropWhitespaceCanvas(canvas) : canvas;
+
     const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((result) => resolve(result), "image/webp", 0.92);
+      finalCanvas.toBlob((result) => resolve(result), "image/webp", 0.92);
     });
-    // Free offscreen backing store immediately after encoding.
     canvas.width = 0;
     canvas.height = 0;
+    if (finalCanvas !== canvas) {
+      finalCanvas.width = 0;
+      finalCanvas.height = 0;
+    }
 
     if (!blob || cancelled) return null;
     return URL.createObjectURL(blob);
@@ -163,6 +244,34 @@ export function renderPageToObjectUrl(
       }
     },
   };
+}
+
+export async function renderPageTextLayer(
+  doc: PDFDocumentProxy,
+  pageNumber: number,
+  container: HTMLElement,
+  targetCssWidth: number,
+): Promise<TextLayer | null> {
+  try {
+    const page = await doc.getPage(pageNumber);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const cssScale = targetCssWidth / baseViewport.width;
+    const viewport = page.getViewport({ scale: cssScale });
+    const textContent = await page.getTextContent();
+
+    container.replaceChildren();
+    container.style.setProperty("--total-scale-factor", String(cssScale));
+
+    const layer = new TextLayer({
+      textContentSource: textContent,
+      container,
+      viewport,
+    });
+    await layer.render();
+    return layer;
+  } catch {
+    return null;
+  }
 }
 
 type RawOutlineItem = Awaited<ReturnType<PDFDocumentProxy["getOutline"]>> extends
@@ -231,9 +340,9 @@ export async function extractOutline(
 export function titleFromFileName(fileName: string): string {
   return (
     fileName
-      .replace(/\.pdf$/i, "")
+      .replace(/\.(pdf|epub)$/i, "")
       .replace(/[_]+/g, " ")
-      .trim() || "Untitled PDF"
+      .trim() || "Untitled Book"
   );
 }
 
@@ -261,7 +370,11 @@ export async function getPageLinks(
     const links: PageLinkAnnotation[] = [];
 
     for (const ann of annotations) {
-      if (ann.subtype !== "Link" || !Array.isArray(ann.rect) || ann.rect.length !== 4) {
+      if (
+        ann.subtype !== "Link" ||
+        !Array.isArray(ann.rect) ||
+        ann.rect.length !== 4
+      ) {
         continue;
       }
 
@@ -329,7 +442,11 @@ async function getPageSearchText(
   return joined;
 }
 
-function buildSnippet(text: string, matchIndex: number, queryLen: number): string {
+export function buildSnippet(
+  text: string,
+  matchIndex: number,
+  queryLen: number,
+): string {
   const start = Math.max(0, matchIndex - 38);
   const end = Math.min(text.length, matchIndex + queryLen + 52);
   let slice = text.slice(start, end).trim();

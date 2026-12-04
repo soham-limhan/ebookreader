@@ -1,4 +1,4 @@
-import type { LibrarySort, SpreadMode, ThemeMode } from "../types";
+import type { FlipSpeed, LibrarySort, SpreadMode, ThemeMode } from "../types";
 
 const THEME_KEY = "folio.theme";
 const ZOOM_KEY = "folio.zoom";
@@ -6,10 +6,14 @@ const TINT_KEY = "folio.pageTint";
 const SPREAD_KEY = "folio.spreadMode";
 const COVER_KEY = "folio.showCover";
 const SORT_KEY = "folio.librarySort";
+const TRIM_KEY = "folio.trimMargins";
+const SPEED_KEY = "folio.flipSpeed";
+const SOUND_KEY = "folio.flipSound";
 
 const VALID_THEMES: readonly ThemeMode[] = ["light", "sepia", "dark"];
 const VALID_SPREADS: readonly SpreadMode[] = ["auto", "spread", "single"];
 const VALID_SORTS: readonly LibrarySort[] = ["recent", "title", "progress"];
+const VALID_SPEEDS: readonly FlipSpeed[] = ["classic", "crisp", "instant"];
 
 export const MIN_ZOOM = 0.75;
 export const MAX_ZOOM = 2.0;
@@ -128,6 +132,76 @@ export function loadLibrarySort(): LibrarySort {
 export function saveLibrarySort(sort: LibrarySort): void {
   try {
     localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadTrimMargins(): boolean {
+  try {
+    return localStorage.getItem(TRIM_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveTrimMargins(enabled: boolean): void {
+  try {
+    localStorage.setItem(TRIM_KEY, String(enabled));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadFlipSpeed(): FlipSpeed {
+  try {
+    const raw = localStorage.getItem(SPEED_KEY);
+    if (raw && VALID_SPEEDS.includes(raw as FlipSpeed)) {
+      return raw as FlipSpeed;
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return "classic";
+}
+
+export function saveFlipSpeed(speed: FlipSpeed): void {
+  try {
+    localStorage.setItem(SPEED_KEY, speed);
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadFlipSound(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveFlipSound(enabled: boolean): void {
+  try {
+    localStorage.setItem(SOUND_KEY, String(enabled));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+const SESSION_PW_PREFIX = "folio.pw.";
+
+export function getSessionPdfPassword(bookId: string): string | undefined {
+  try {
+    return sessionStorage.getItem(SESSION_PW_PREFIX + bookId) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function setSessionPdfPassword(bookId: string, password: string): void {
+  try {
+    sessionStorage.setItem(SESSION_PW_PREFIX + bookId, password);
   } catch {
     // Ignore storage write errors.
   }

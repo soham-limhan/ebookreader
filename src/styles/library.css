@@ -177,6 +177,76 @@
   font-size: 0.9375rem;
 }
 
+.library-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-control);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.library-shelves {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.shelf-pill {
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.shelf-pill:hover {
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+
+.shelf-pill--active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.library-backup-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.book-format-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.book-shelf-tag {
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background-color: var(--stage-bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .library-controls {
   display: flex;
   align-items: center;
