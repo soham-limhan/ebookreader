@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PageFlip } from "page-flip";
 import { useBookLayout } from "../hooks/useBookLayout";
-import { getBook, updateBookProgress } from "../lib/db";
+import { getBook, toggleBookBookmark, updateBookProgress } from "../lib/db";
 import {
   extractOutline,
   getPageAspectRatio,
+  getPageLinks,
   loadPdfFromBlob,
   renderPageToObjectUrl,
   type PDFDocumentProxy,
@@ -12,23 +13,40 @@ import {
 } from "../lib/pdf";
 import {
   clampZoom,
+  loadPageTint,
+  loadShowCover,
+  loadSpreadMode,
   loadZoom,
   MAX_ZOOM,
   MIN_ZOOM,
+  savePageTint,
+  saveShowCover,
+  saveSpreadMode,
   saveZoom,
   ZOOM_STEP,
 } from "../lib/preferences";
-import { PdfLoadError, type OutlineNode, type ThemeMode } from "../types";
+import {
+  PdfLoadError,
+  type OutlineNode,
+  type PageLinkAnnotation,
+  type SpreadMode,
+  type ThemeMode,
+} from "../types";
 import {
   IconBack,
+  IconBookmark,
   IconContents,
   IconFullscreen,
   IconNext,
   IconPrev,
+  IconSearch,
+  IconSliders,
   IconTheme,
   IconZoomIn,
   IconZoomOut,
 } from "./Icons";
+import { SearchPanel } from "./SearchPanel";
+import { ShortcutsModal } from "./ShortcutsModal";
 import { TocSidebar } from "./TocSidebar";
 
 interface ReaderViewProps {
@@ -47,6 +65,13 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   light: "Light",
   sepia: "Sepia",
   dark: "Dark",
+};
+
+const SPREAD_ORDER: readonly SpreadMode[] = ["auto", "spread", "single"];
+const SPREAD_LABELS: Record<SpreadMode, string> = {
+  auto: "Auto",
+  spread: "Two-page",
+  single: "Single",
 };
 
 function createPlaceholderNode(pageNumber: number): HTMLElement {
@@ -81,7 +106,13 @@ function setPageElementImage(
   img.alt = `Page ${pageNumber}`;
   img.src = objectUrl;
   img.draggable = false;
-  pageEl.replaceChildren(img);
+
+  const linksLayer = pageEl.querySelector(".book-page-links");
+  if (linksLayer) {
+    pageEl.replaceChildren(img, linksLayer);
+  } else {
+    pageEl.replaceChildren(img);
+  }
 }
 
 function setPageElementPlaceholder(
@@ -92,6 +123,49 @@ function setPageElementPlaceholder(
   pageEl.replaceChildren(createPlaceholderNode(pageNumber));
 }
 
+function setPageElementLinks(
+  pageEl: HTMLElement,
+  links: PageLinkAnnotation[],
+  onJumpPage: (targetPage: number) => void,
+): void {
+  const existing = pageEl.querySelector(".book-page-links");
+  if (existing) existing.remove();
+  if (links.length === 0) return;
+
+  const layer = document.createElement("div");
+  layer.className = "book-page-links";
+
+  for (const link of links) {
+    const posStyle = `left:${link.leftPct}%;top:${link.topPct}%;width:${link.widthPct}%;height:${link.heightPct}%;`;
+    if (link.destPage !== null) {
+      const target = link.destPage;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "book-page-link";
+      btn.style.cssText = posStyle;
+      btn.setAttribute("aria-label", `Go to page ${target}`);
+      btn.title = `Go to page ${target}`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onJumpPage(target);
+      });
+      layer.appendChild(btn);
+    } else if (link.url) {
+      const anchor = document.createElement("a");
+      anchor.className = "book-page-link";
+      anchor.style.cssText = posStyle;
+      anchor.href = link.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.setAttribute("aria-label", `Open external link: ${link.url}`);
+      anchor.title = link.url;
+      layer.appendChild(anchor);
+    }
+  }
+
+  pageEl.appendChild(layer);
+}
+
 export function ReaderView({
   bookId,
   theme,
@@ -99,12 +173,16 @@ export function ReaderView({
   onBackToLibrary,
 }: ReaderViewProps) {
   const stageRef = useRef<HTMLElement>(null);
+  const toolbarWrapRef = useRef<HTMLDivElement>(null);
   const mountHostRef = useRef<HTMLDivElement>(null);
   const pageFlipRef = useRef<PageFlip | null>(null);
   const pageElementsRef = useRef<HTMLElement[]>([]);
   const renderedCacheRef = useRef<Map<number, CachedPageEntry>>(new Map());
+  const linksCacheRef = useRef<Map<number, PageLinkAnnotation[]>>(new Map());
+  const searchCacheRef = useRef<Map<number, string>>(new Map());
   const inFlightRef = useRef<Map<number, PageImageRenderHandle>>(new Map());
   const jumpInputRef = useRef<HTMLInputElement>(null);
+  const viewMenuRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
   const swipeAccumRef = useRef(0);
   const swipeCooldownUntilRef = useRef(0);
@@ -116,18 +194,52 @@ export function ReaderView({
   const [pageInput, setPageInput] = useState("1");
   const [aspectRatio, setAspectRatio] = useState(0.72);
   const [outline, setOutline] = useState<OutlineNode[]>([]);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
+  const [tocInitialTab, setTocInitialTab] = useState<"contents" | "bookmarks" | undefined>(
+    undefined,
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(() => loadZoom());
+  const [pageTint, setPageTint] = useState<boolean>(() => loadPageTint());
+  const [spreadMode, setSpreadMode] = useState<SpreadMode>(() => loadSpreadMode());
+  const [showCover, setShowCover] = useState<boolean>(() => loadShowCover());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [toolbarFocused, setToolbarFocused] = useState(false);
+  const [toolbarClearance, setToolbarClearance] = useState(84);
 
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
 
-  const layout = useBookLayout(stageRef, aspectRatio, zoom);
+  useEffect(() => {
+    const el = toolbarWrapRef.current;
+    if (!el) return;
+
+    const updateClearance = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) {
+        setToolbarClearance(h + 8);
+      }
+    };
+
+    updateClearance();
+    const observer = new ResizeObserver(updateClearance);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const layout = useBookLayout(
+    stageRef,
+    aspectRatio,
+    zoom,
+    spreadMode,
+    toolbarClearance,
+  );
 
   const revealToolbar = useCallback(() => {
     setToolbarVisible(true);
@@ -153,6 +265,18 @@ export function ReaderView({
   }, [zoom]);
 
   useEffect(() => {
+    savePageTint(pageTint);
+  }, [pageTint]);
+
+  useEffect(() => {
+    saveSpreadMode(spreadMode);
+  }, [spreadMode]);
+
+  useEffect(() => {
+    saveShowCover(showCover);
+  }, [showCover]);
+
+  useEffect(() => {
     setPageInput(String(currentPage));
   }, [currentPage]);
 
@@ -165,6 +289,18 @@ export function ReaderView({
       document.removeEventListener("fullscreenchange", onFullscreenChange);
     };
   }, []);
+
+  // Close view popover on outside click.
+  useEffect(() => {
+    if (!viewMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!viewMenuRef.current?.contains(event.target as Node)) {
+        setViewMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [viewMenuOpen]);
 
   const clearAllRenderedPages = useCallback(() => {
     for (const handle of inFlightRef.current.values()) {
@@ -187,6 +323,9 @@ export function ReaderView({
     setErrorMsg(null);
     setPdfDoc(null);
     setOutline([]);
+    setBookmarks([]);
+    linksCacheRef.current.clear();
+    searchCacheRef.current.clear();
     clearAllRenderedPages();
 
     (async () => {
@@ -200,6 +339,7 @@ export function ReaderView({
         }
 
         setBookTitle(record.title);
+        setBookmarks(record.bookmarks);
         const startPage = Math.max(1, Math.min(record.pageCount || 1, record.currentPage || 1));
         setCurrentPage(startPage);
         setPageInput(String(startPage));
@@ -243,6 +383,15 @@ export function ReaderView({
     };
   }, [bookId, clearAllRenderedPages]);
 
+  const goToPage = useCallback(
+    (targetPage: number) => {
+      if (!pageFlipRef.current || pageCount === 0) return;
+      const clamped = Math.max(1, Math.min(pageCount, targetPage));
+      pageFlipRef.current.turnToPage(clamped - 1);
+    },
+    [pageCount],
+  );
+
   const syncLazyPages = useCallback(
     (doc: PDFDocumentProxy, centerPage: number, targetWidth: number) => {
       const total = doc.numPages;
@@ -251,7 +400,6 @@ export function ReaderView({
       const renderMin = Math.max(1, centerPage - 3);
       const renderMax = Math.min(total, centerPage + 4);
 
-      // Evict pages far from the current spread to keep memory bounded on 500+ page PDFs.
       for (const [pageNum, handle] of inFlightRef.current.entries()) {
         if (pageNum < keepMin || pageNum > keepMax) {
           handle.cancel();
@@ -270,7 +418,6 @@ export function ReaderView({
         }
       }
 
-      // Render active spread first, then ahead and behind.
       const order: number[] = [];
       for (let offset = 0; offset <= 4; offset++) {
         if (centerPage + offset <= renderMax) order.push(centerPage + offset);
@@ -280,9 +427,26 @@ export function ReaderView({
       }
 
       for (const pageNum of order) {
+        const el = pageElementsRef.current[pageNum - 1];
+
+        // Attach cached or freshly extracted PDF link annotations on active spread pages.
+        if (el && Math.abs(pageNum - centerPage) <= 1) {
+          const cachedLinks = linksCacheRef.current.get(pageNum);
+          if (cachedLinks) {
+            setPageElementLinks(el, cachedLinks, goToPage);
+          } else {
+            void getPageLinks(doc, pageNum).then((links) => {
+              linksCacheRef.current.set(pageNum, links);
+              const latestEl = pageElementsRef.current[pageNum - 1];
+              if (latestEl) {
+                setPageElementLinks(latestEl, links, goToPage);
+              }
+            });
+          }
+        }
+
         const cached = renderedCacheRef.current.get(pageNum);
         if (cached && cached.renderWidth === targetWidth) {
-          const el = pageElementsRef.current[pageNum - 1];
           if (el) setPageElementImage(el, pageNum, cached.url);
           continue;
         }
@@ -304,9 +468,9 @@ export function ReaderView({
             }
             renderedCacheRef.current.set(pageNum, { url, renderWidth: targetWidth });
 
-            const el = pageElementsRef.current[pageNum - 1];
-            if (el) {
-              setPageElementImage(el, pageNum, url);
+            const targetEl = pageElementsRef.current[pageNum - 1];
+            if (targetEl) {
+              setPageElementImage(targetEl, pageNum, url);
             }
           })
           .catch(() => {
@@ -316,7 +480,7 @@ export function ReaderView({
           });
       }
     },
-    [],
+    [goToPage],
   );
 
   // Initialize or rebuild StPageFlip when document or layout geometry changes.
@@ -324,7 +488,6 @@ export function ReaderView({
     const mountHost = mountHostRef.current;
     if (!pdfDoc || !layout.ready || !mountHost || pageCount === 0) return;
 
-    // Cancel pending renders from a previous width before starting new ones.
     for (const handle of inFlightRef.current.values()) {
       handle.cancel();
     }
@@ -341,11 +504,9 @@ export function ReaderView({
     for (let p = 1; p <= pageCount; p++) {
       const pageEl = document.createElement("div");
       pageEl.className = "book-page";
-      if (p === 1 || (p === pageCount && pageCount % 2 === 0)) {
-        pageEl.dataset.density = "hard";
-      } else {
-        pageEl.dataset.density = "soft";
-      }
+      const isHard =
+        showCover && (p === 1 || (p === pageCount && pageCount % 2 === 0));
+      pageEl.dataset.density = isHard ? "hard" : "soft";
 
       const cached = renderedCacheRef.current.get(p);
       if (cached) {
@@ -371,7 +532,7 @@ export function ReaderView({
       minHeight: layout.pageHeight,
       maxHeight: layout.pageHeight,
       startPage: startZeroIndexed,
-      showCover: true,
+      showCover,
       usePortrait: layout.isPortrait,
       drawShadow: true,
       maxShadowOpacity: 0.42,
@@ -410,6 +571,7 @@ export function ReaderView({
     layout.ready,
     pageCount,
     pdfDoc,
+    showCover,
     syncLazyPages,
   ]);
 
@@ -420,15 +582,6 @@ export function ReaderView({
   const flipPrev = useCallback(() => {
     pageFlipRef.current?.flipPrev();
   }, []);
-
-  const goToPage = useCallback(
-    (targetPage: number) => {
-      if (!pageFlipRef.current || pageCount === 0) return;
-      const clamped = Math.max(1, Math.min(pageCount, targetPage));
-      pageFlipRef.current.turnToPage(clamped - 1);
-    },
-    [pageCount],
-  );
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -442,7 +595,22 @@ export function ReaderView({
     }
   }, []);
 
-  // Keyboard shortcuts: arrows, Space / Shift+Space, F, T, G, C, Esc.
+  const handleToggleBookmark = useCallback(
+    async (targetPage = currentPageRef.current) => {
+      const updated = await toggleBookBookmark(bookId, targetPage);
+      setBookmarks(updated);
+    },
+    [bookId],
+  );
+
+  const cycleSpreadMode = useCallback(() => {
+    setSpreadMode((prev) => {
+      const idx = SPREAD_ORDER.indexOf(prev);
+      return SPREAD_ORDER[(idx + 1) % SPREAD_ORDER.length];
+    });
+  }, []);
+
+  // Keyboard shortcuts: arrows, Space / Shift+Space, F, T, G, C, B, /, Ctrl+F, 0, ?, Esc.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const active = document.activeElement;
@@ -452,15 +620,38 @@ export function ReaderView({
         active instanceof HTMLSelectElement;
 
       if (event.key === "Escape") {
+        if (shortcutsOpen) {
+          event.preventDefault();
+          setShortcutsOpen(false);
+          return;
+        }
+        if (searchOpen) {
+          event.preventDefault();
+          setSearchOpen(false);
+          return;
+        }
         if (tocOpen) {
           event.preventDefault();
           setTocOpen(false);
+          return;
+        }
+        if (viewMenuOpen) {
+          event.preventDefault();
+          setViewMenuOpen(false);
           return;
         }
         if (active === jumpInputRef.current) {
           jumpInputRef.current?.blur();
           return;
         }
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setTocOpen(false);
+        setViewMenuOpen(false);
+        setSearchOpen(true);
         return;
       }
 
@@ -493,6 +684,27 @@ export function ReaderView({
         return;
       }
 
+      if (event.key === "/") {
+        event.preventDefault();
+        setTocOpen(false);
+        setViewMenuOpen(false);
+        setSearchOpen(true);
+        return;
+      }
+
+      if (event.key === "?") {
+        event.preventDefault();
+        setViewMenuOpen(false);
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (event.key === "0") {
+        event.preventDefault();
+        setZoom(1);
+        return;
+      }
+
       const lower = event.key.toLowerCase();
       if (lower === "f") {
         event.preventDefault();
@@ -505,9 +717,14 @@ export function ReaderView({
         revealToolbar();
         jumpInputRef.current?.focus();
         jumpInputRef.current?.select();
-      } else if (lower === "c" && outline.length > 0) {
+      } else if (lower === "c") {
         event.preventDefault();
+        setSearchOpen(false);
+        setTocInitialTab(undefined);
         setTocOpen((prev) => !prev);
+      } else if (lower === "b") {
+        event.preventDefault();
+        void handleToggleBookmark();
       }
     };
 
@@ -516,11 +733,14 @@ export function ReaderView({
   }, [
     flipNext,
     flipPrev,
+    handleToggleBookmark,
     onCycleTheme,
-    outline.length,
     revealToolbar,
+    searchOpen,
+    shortcutsOpen,
     tocOpen,
     toggleFullscreen,
+    viewMenuOpen,
   ]);
 
   const handleJumpSubmit = (event: FormEvent) => {
@@ -535,7 +755,7 @@ export function ReaderView({
   };
 
   const handleStageWheel = (event: React.WheelEvent<HTMLElement>) => {
-    if (zoom > 1.02 || tocOpen) return;
+    if (zoom > 1.02 || tocOpen || searchOpen) return;
     const absX = Math.abs(event.deltaX);
     const absY = Math.abs(event.deltaY);
     if (absX <= absY * 1.25 || absX < 10) return;
@@ -555,14 +775,16 @@ export function ReaderView({
     }
   };
 
+  const isOddEndSingle = showCover
+    ? currentPage === pageCount && pageCount % 2 === 0
+    : currentPage === pageCount && pageCount % 2 === 1;
+
   const showTwoPageSpread =
-    !layout.isPortrait &&
-    currentPage > 1 &&
-    !(currentPage === pageCount && pageCount % 2 === 0);
+    !layout.isPortrait && !(showCover && currentPage === 1) && !isOddEndSingle;
 
   const hasNextSpread = layout.isPortrait
     ? currentPage < pageCount
-    : currentPage === 1
+    : showCover && currentPage === 1
       ? pageCount > 1
       : currentPage + 1 < pageCount;
 
@@ -571,7 +793,14 @@ export function ReaderView({
       ? Math.round(((currentPage - 1) / (pageCount - 1)) * 100)
       : 100;
 
-  const isToolbarShown = toolbarVisible || toolbarFocused || tocOpen;
+  const isCurrentBookmarked = bookmarks.includes(currentPage);
+  const isToolbarShown =
+    toolbarVisible ||
+    toolbarFocused ||
+    tocOpen ||
+    searchOpen ||
+    viewMenuOpen ||
+    shortcutsOpen;
   const frameWidth = layout.isPortrait ? layout.pageWidth : layout.pageWidth * 2;
 
   return (
@@ -583,6 +812,7 @@ export function ReaderView({
       <h1 className="sr-only">{bookTitle || "Reading view"}</h1>
 
       <div
+        ref={toolbarWrapRef}
         className={`reader-toolbar-wrap${
           isToolbarShown ? " reader-toolbar-wrap--visible" : ""
         }`}
@@ -605,19 +835,54 @@ export function ReaderView({
               <span className="toolbar-label-desktop">Library</span>
             </button>
 
-            {outline.length > 0 && (
-              <button
-                type="button"
-                className={`toolbar-btn${tocOpen ? " toolbar-btn--active" : ""}`}
-                onClick={() => setTocOpen((prev) => !prev)}
-                aria-label="Table of contents (C)"
-                aria-expanded={tocOpen}
-                title="Table of contents (C)"
-              >
-                <IconContents />
-                <span className="toolbar-label-desktop">Contents</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className={`toolbar-btn${tocOpen ? " toolbar-btn--active" : ""}`}
+              onClick={() => {
+                setSearchOpen(false);
+                setViewMenuOpen(false);
+                setTocInitialTab(outline.length > 0 ? "contents" : "bookmarks");
+                setTocOpen((prev) => !prev);
+              }}
+              aria-label="Contents and bookmarks (C)"
+              aria-expanded={tocOpen}
+              title="Contents and bookmarks (C)"
+            >
+              <IconContents />
+              <span className="toolbar-label-desktop">Contents</span>
+            </button>
+
+            <button
+              type="button"
+              className={`toolbar-btn${
+                isCurrentBookmarked ? " toolbar-btn--bookmarked" : ""
+              }`}
+              onClick={() => void handleToggleBookmark()}
+              aria-label={
+                isCurrentBookmarked
+                  ? `Remove bookmark on page ${currentPage}`
+                  : `Bookmark page ${currentPage}`
+              }
+              aria-pressed={isCurrentBookmarked}
+              title="Toggle bookmark (B)"
+            >
+              <IconBookmark filled={isCurrentBookmarked} />
+            </button>
+
+            <button
+              type="button"
+              className={`toolbar-btn${searchOpen ? " toolbar-btn--active" : ""}`}
+              onClick={() => {
+                setTocOpen(false);
+                setViewMenuOpen(false);
+                setSearchOpen((prev) => !prev);
+              }}
+              aria-label="Search in book (/)"
+              aria-expanded={searchOpen}
+              title="Search in book (/ or Ctrl+F)"
+            >
+              <IconSearch />
+            </button>
           </div>
 
           <span className="toolbar-divider" aria-hidden="true" />
@@ -679,9 +944,16 @@ export function ReaderView({
             >
               <IconZoomOut />
             </button>
-            <span className="toolbar-zoom-label" aria-label="Zoom level">
+            <button
+              type="button"
+              className="toolbar-zoom-btn"
+              onClick={() => setZoom(1)}
+              disabled={Math.abs(zoom - 1) < 0.01}
+              aria-label="Reset zoom to 100%"
+              title="Reset zoom to 100% (0)"
+            >
               {Math.round(zoom * 100)}%
-            </span>
+            </button>
             <button
               type="button"
               className="toolbar-btn"
@@ -708,6 +980,69 @@ export function ReaderView({
               <span className="toolbar-label-desktop">{THEME_LABELS[theme]}</span>
             </button>
 
+            <div className="view-menu-wrap" ref={viewMenuRef}>
+              <button
+                type="button"
+                className={`toolbar-btn${viewMenuOpen ? " toolbar-btn--active" : ""}`}
+                onClick={() => setViewMenuOpen((prev) => !prev)}
+                aria-label="Reading view options"
+                aria-expanded={viewMenuOpen}
+                aria-haspopup="menu"
+                title="View options"
+              >
+                <IconSliders />
+              </button>
+
+              {viewMenuOpen && (
+                <div className="view-popover" role="menu" aria-label="View options">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="view-menu-item"
+                    onClick={cycleSpreadMode}
+                  >
+                    <span>Page layout</span>
+                    <span className="view-menu-value">{SPREAD_LABELS[spreadMode]}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="view-menu-item"
+                    onClick={() => setShowCover((prev) => !prev)}
+                  >
+                    <span>Standalone cover</span>
+                    <span className="view-menu-value">{showCover ? "On" : "Off"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="view-menu-item"
+                    onClick={() => setPageTint((prev) => !prev)}
+                  >
+                    <span>Tint pages to theme</span>
+                    <span className="view-menu-value">{pageTint ? "On" : "Off"}</span>
+                  </button>
+
+                  <div className="view-menu-divider" role="separator" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="view-menu-item"
+                    onClick={() => {
+                      setViewMenuOpen(false);
+                      setShortcutsOpen(true);
+                    }}
+                  >
+                    <span>Keyboard shortcuts</span>
+                    <span className="view-menu-value">?</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               className="toolbar-btn"
@@ -724,7 +1059,13 @@ export function ReaderView({
       <main
         ref={stageRef}
         className={`reader-stage${zoom > 1.02 ? " reader-stage--zoomed" : ""}`}
+        style={{ paddingTop: `${toolbarClearance}px` }}
         onWheel={handleStageWheel}
+        onDoubleClick={() => {
+          if (Math.abs(zoom - 1) >= 0.01) {
+            setZoom(1);
+          }
+        }}
       >
         {loading && (
           <div className="reader-center-message" role="status" aria-live="polite">
@@ -751,7 +1092,7 @@ export function ReaderView({
 
         {!loading && !errorMsg && (
           <div
-            className="book-frame"
+            className={`book-frame${pageTint ? " book-frame--tinted" : ""}`}
             style={{
               width: `${frameWidth}px`,
               height: `${layout.pageHeight}px`,
@@ -781,10 +1122,26 @@ export function ReaderView({
 
       <TocSidebar
         open={tocOpen}
+        initialTab={tocInitialTab}
         outline={outline}
+        bookmarks={bookmarks}
         currentPage={currentPage}
         onSelectPage={goToPage}
+        onRemoveBookmark={(pageNum) => void handleToggleBookmark(pageNum)}
         onClose={() => setTocOpen(false)}
+      />
+
+      <SearchPanel
+        open={searchOpen}
+        pdfDoc={pdfDoc}
+        textCache={searchCacheRef.current}
+        onSelectPage={goToPage}
+        onClose={() => setSearchOpen(false)}
+      />
+
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
       />
     </div>
   );

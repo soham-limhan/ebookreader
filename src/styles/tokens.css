@@ -20,6 +20,7 @@
   --panel-shadow: 0 10px 28px rgba(31, 28, 23, 0.14);
   --error-text: #9e2622;
   --error-bg: #fdf1f0;
+  --mark-bg: #f0d7a8;
   --focus-ring: #7d3a20;
 }
 
@@ -44,6 +45,7 @@
   --panel-shadow: 0 10px 28px rgba(41, 31, 20, 0.16);
   --error-text: #91221e;
   --error-bg: #faecea;
+  --mark-bg: #e3c083;
   --focus-ring: #75361b;
 }
 
@@ -68,6 +70,7 @@
   --panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   --error-text: #f0827d;
   --error-bg: #2e1d1c;
+  --mark-bg: #5e4126;
   --focus-ring: #d98a5f;
 }
 

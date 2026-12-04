@@ -1,9 +1,15 @@
-import type { ThemeMode } from "../types";
+import type { LibrarySort, SpreadMode, ThemeMode } from "../types";
 
 const THEME_KEY = "folio.theme";
 const ZOOM_KEY = "folio.zoom";
+const TINT_KEY = "folio.pageTint";
+const SPREAD_KEY = "folio.spreadMode";
+const COVER_KEY = "folio.showCover";
+const SORT_KEY = "folio.librarySort";
 
 const VALID_THEMES: readonly ThemeMode[] = ["light", "sepia", "dark"];
+const VALID_SPREADS: readonly SpreadMode[] = ["auto", "spread", "single"];
+const VALID_SORTS: readonly LibrarySort[] = ["recent", "title", "progress"];
 
 export const MIN_ZOOM = 0.75;
 export const MAX_ZOOM = 2.0;
@@ -49,6 +55,79 @@ export function loadZoom(): number {
 export function saveZoom(zoom: number): void {
   try {
     localStorage.setItem(ZOOM_KEY, String(clampZoom(zoom)));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadPageTint(): boolean {
+  try {
+    return localStorage.getItem(TINT_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function savePageTint(enabled: boolean): void {
+  try {
+    localStorage.setItem(TINT_KEY, String(enabled));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadSpreadMode(): SpreadMode {
+  try {
+    const raw = localStorage.getItem(SPREAD_KEY);
+    if (raw && VALID_SPREADS.includes(raw as SpreadMode)) {
+      return raw as SpreadMode;
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return "auto";
+}
+
+export function saveSpreadMode(mode: SpreadMode): void {
+  try {
+    localStorage.setItem(SPREAD_KEY, mode);
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadShowCover(): boolean {
+  try {
+    const raw = localStorage.getItem(COVER_KEY);
+    return raw === null ? true : raw !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowCover(show: boolean): void {
+  try {
+    localStorage.setItem(COVER_KEY, String(show));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+export function loadLibrarySort(): LibrarySort {
+  try {
+    const raw = localStorage.getItem(SORT_KEY);
+    if (raw && VALID_SORTS.includes(raw as LibrarySort)) {
+      return raw as LibrarySort;
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return "recent";
+}
+
+export function saveLibrarySort(sort: LibrarySort): void {
+  try {
+    localStorage.setItem(SORT_KEY, sort);
   } catch {
     // Ignore storage write errors.
   }

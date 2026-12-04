@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.1] - 2026-12-04
+
+### Fixed
+- Measured the floating reader toolbar height in `ReaderView.tsx` and reserved matching top clearance on `.reader-stage` and in `useBookLayout.ts` so the toolbar never overlaps the top edge of book pages on desktop or mobile.
+
+## [0.2.0] - 2026-12-04
+
+### Added
+- Upgraded IndexedDB schema (`v2` in `src/lib/db.ts`) to store per-book `bookmarks`, support inline book renaming (`renameBook`), bookmark toggling (`toggleBookBookmark`), and duplicate detection (`findDuplicateBook`).
+- Added persisted preferences in `src/lib/preferences.ts` for page tinting, spread layout mode (`auto`, `spread`, `single`), standalone cover toggle, and library sort order.
+- Added in-book text search (`searchPdfDocument`) and PDF link annotation extraction (`getPageLinks`) in `src/lib/pdf.ts`.
+- Built `src/components/SearchPanel.tsx` (`/` and `Ctrl+F`), `src/components/ShortcutsModal.tsx` (`?`), and added Bookmarks tab management to `src/components/TocSidebar.tsx`.
+- Added bookmark toggle (`B`), zoom reset (`0`, toolbar `100%` button, double-click stage), clickable PDF internal/external link overlays, and a View options popover (`Page layout`, `Standalone cover`, `Tint pages to theme`, `Keyboard shortcuts`) in `src/components/ReaderView.tsx`.
+- Added library search filter, sort selector, inline card rename, and duplicate PDF detection banner in `src/components/LibraryView.tsx`.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
