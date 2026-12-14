@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 - Configured relative asset base (`base: "./"` in `vite.config.ts`) for subpath hosting on GitHub Pages.
-- Added `.github/workflows/deploy.yml` to build and deploy `dist/` to GitHub Pages on pushes to `main`.
+- Added `.github/workflows/deploy.yml` (with `enablement: true` on `configure-pages`) to build and deploy `dist/` to GitHub Pages on pushes to `main`.
 - Added `.gitignore` (`node_modules/`, `dist/`, `*.local`, `.DS_Store`) and GitHub Pages deployment steps in `README.md`.
 
 ## [0.3.0] - 2026-12-04
