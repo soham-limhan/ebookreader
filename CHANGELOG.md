@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.2] - 2026-12-14
+
+### Changed
+- Added `viewport-fit=cover` in `index.html` and `env(safe-area-inset-*)` spacing across Library and Reader layouts for notched phones and iPads.
+- Updated `useBookLayout.ts` to switch automatically to single-page portrait view on tall portrait iPads/tablets and short phone landscape screens, while keeping two-page spreads on landscape tablets and desktops.
+- Synced EPUB font size (`--epub-font-size`) between `paginateEpub` and `.epub-page-content` so text never clips at smaller mobile page sizes.
+- Hid the Fullscreen button when `document.fullscreenEnabled` is false (such as iPhone Safari), added `touch-action: manipulation`, and tuned tablet/phone toolbar spacing and 2-column mobile library grid.
+
 ## [0.3.1] - 2026-12-14
 
 ### Added

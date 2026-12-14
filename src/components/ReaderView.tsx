@@ -294,6 +294,7 @@ export function ReaderView({
   const [epubDoc, setEpubDoc] = useState<EpubDocument | null>(null);
   const [epubPagesHtml, setEpubPagesHtml] = useState<string[]>([]);
   const [epubPagesText, setEpubPagesText] = useState<string[]>([]);
+  const [epubFontSize, setEpubFontSize] = useState(16);
   const [bookTitle, setBookTitle] = useState("");
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -607,6 +608,7 @@ export function ReaderView({
     const paginated = paginateEpub(epubDoc, layout.pageWidth, layout.pageHeight);
     setEpubPagesHtml(paginated.pagesHtml);
     setEpubPagesText(paginated.pagesText);
+    setEpubFontSize(paginated.fontSizePx);
     setOutline(paginated.outline);
     setPageCount(paginated.pagesHtml.length);
     setCurrentPage((prev) => Math.max(1, Math.min(paginated.pagesHtml.length, prev)));
@@ -1262,6 +1264,9 @@ export function ReaderView({
       ? Math.round(((currentPage - 1) / (pageCount - 1)) * 100)
       : 100;
 
+  const canFullscreen =
+    typeof document !== "undefined" && Boolean(document.fullscreenEnabled);
+
   const isCurrentBookmarked = bookmarks.includes(currentPage);
   const isToolbarShown =
     toolbarVisible ||
@@ -1577,15 +1582,17 @@ export function ReaderView({
               )}
             </div>
 
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              title="Toggle fullscreen (F)"
-            >
-              <IconFullscreen active={isFullscreen} />
-            </button>
+            {canFullscreen && (
+              <button
+                type="button"
+                className="toolbar-btn"
+                onClick={() => void toggleFullscreen()}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                title="Toggle fullscreen (F)"
+              >
+                <IconFullscreen active={isFullscreen} />
+              </button>
+            )}
           </div>
         </nav>
       </div>
@@ -1666,6 +1673,7 @@ export function ReaderView({
             style={{
               width: `${frameWidth}px`,
               height: `${layout.pageHeight}px`,
+              ["--epub-font-size" as string]: `${epubFontSize}px`,
             }}
             onMouseDownCapture={(e) => {
               if (!selectMode) return;

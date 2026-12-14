@@ -9,7 +9,10 @@
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: clamp(1rem, 2.5vw, 1.75rem) clamp(1rem, 3vw, 2rem);
+  padding: max(1rem, env(safe-area-inset-top))
+    max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-right))
+    clamp(1rem, 2.5vw, 1.5rem)
+    max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -88,7 +91,10 @@
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem) var(--space-12);
+  padding: clamp(1rem, 3vw, 2.25rem)
+    max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-right))
+    max(var(--space-12), env(safe-area-inset-bottom))
+    max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -198,8 +204,8 @@
 }
 
 .shelf-pill {
-  min-height: 40px;
-  padding: 0 0.75rem;
+  min-height: 44px;
+  padding: 0 0.875rem;
   border-radius: var(--radius-control);
   border: 1px solid var(--border-subtle);
   background-color: var(--surface);
@@ -567,17 +573,64 @@
   box-shadow: var(--panel-shadow);
 }
 
+@media (max-width: 1024px) {
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr));
+    gap: 1.25rem;
+  }
+}
+
 @media (max-width: 600px) {
   .library-header {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
   }
 
-  .library-actions {
-    justify-content: space-between;
+  .library-actions .btn {
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
   }
 
-  .library-actions .btn-primary {
+  .library-controls {
+    gap: var(--space-2);
+  }
+
+  .library-search-wrap {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .library-sort-wrap {
+    flex: 1 1 auto;
+  }
+
+  .library-sort-select {
     flex: 1;
+  }
+
+  .library-backup-actions {
+    width: 100%;
+  }
+
+  .library-backup-actions .btn {
+    flex: 1;
+    font-size: 0.8125rem;
+    padding: 0 0.625rem;
+  }
+
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
+    gap: 0.75rem;
+  }
+
+  .book-card {
+    padding: 0.5rem;
+  }
+
+  .book-action-btn,
+  .book-remove-btn {
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
   }
 }

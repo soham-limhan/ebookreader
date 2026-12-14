@@ -18,6 +18,7 @@ export interface PaginatedEpub {
   pagesHtml: string[];
   pagesText: string[];
   outline: OutlineNode[];
+  fontSizePx: number;
 }
 
 function dirnamePosix(filePath: string): string {
@@ -280,10 +281,11 @@ export function paginateEpub(
   pageWidth: number,
   pageHeight: number,
 ): PaginatedEpub {
-  const padX = Math.max(20, Math.round(pageWidth * 0.08));
-  const padY = Math.max(22, Math.round(pageHeight * 0.07));
+  const padX = Math.max(18, Math.round(pageWidth * 0.08));
+  const padY = Math.max(18, Math.round(pageHeight * 0.07));
   const innerWidth = Math.max(120, pageWidth - padX * 2);
-  const innerHeight = Math.max(160, pageHeight - padY * 2);
+  const innerHeight = Math.max(140, pageHeight - padY * 2);
+  const fontSizePx = Math.max(13, Math.min(18, Math.round(pageWidth / 26)));
 
   const probe = document.createElement("div");
   probe.className = "epub-measure-probe";
@@ -296,7 +298,7 @@ export function paginateEpub(
     padding: 0;
     margin: 0;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: ${Math.max(13, Math.min(18, Math.round(pageWidth / 28)))}px;
+    font-size: ${fontSizePx}px;
     line-height: 1.55;
     visibility: hidden;
     pointer-events: none;
@@ -405,7 +407,7 @@ export function paginateEpub(
     items: [],
   }));
 
-  return { pagesHtml, pagesText, outline };
+  return { pagesHtml, pagesText, outline, fontSizePx };
 }
 
 export function searchEpubPages(

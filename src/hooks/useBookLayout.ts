@@ -8,7 +8,8 @@ export interface BookLayout {
   ready: boolean;
 }
 
-const PORTRAIT_BREAKPOINT = 760;
+const COMPACT_WIDTH = 760;
+const TABLET_PORTRAIT_MAX_WIDTH = 1024;
 
 export function useBookLayout(
   stageRef: RefObject<HTMLElement | null>,
@@ -42,7 +43,7 @@ export function useBookLayout(
         width: Math.max(0, rect.width),
         height: Math.max(0, rect.height),
         padX: padLeft + padRight,
-        padY: Math.max(padTop + padBottom, reservedTop + 20),
+        padY: Math.max(padTop + padBottom, reservedTop + 16),
       });
     };
 
@@ -68,15 +69,22 @@ export function useBookLayout(
     return { pageWidth: 420, pageHeight: 580, isPortrait: false, ready: false };
   }
 
+  // Use single-page portrait on phones and tall portrait tablets/iPads;
+  // switch to two-page spread when landscape tablet or desktop has room.
+  const isTallTablet =
+    stageSize.width <= TABLET_PORTRAIT_MAX_WIDTH &&
+    stageSize.height > stageSize.width * 1.05;
+  const isShortPhoneLandscape = stageSize.height < 460 && stageSize.width < 920;
+
   const isPortrait =
     spreadMode === "single"
       ? true
       : spreadMode === "spread"
         ? false
-        : stageSize.width < PORTRAIT_BREAKPOINT;
+        : stageSize.width < COMPACT_WIDTH || isTallTablet || isShortPhoneLandscape;
 
-  const availWidth = Math.max(240, stageSize.width - stageSize.padX);
-  const availHeight = Math.max(260, stageSize.height - stageSize.padY);
+  const availWidth = Math.max(140, stageSize.width - stageSize.padX);
+  const availHeight = Math.max(180, stageSize.height - stageSize.padY);
 
   const safeRatio = aspectRatio > 0.2 && aspectRatio < 3 ? aspectRatio : 0.72;
   const maxSingleWidth = isPortrait ? availWidth : availWidth / 2;
@@ -90,8 +98,8 @@ export function useBookLayout(
   }
 
   return {
-    pageWidth: Math.max(180, Math.round(baseWidth * zoom)),
-    pageHeight: Math.max(240, Math.round(baseHeight * zoom)),
+    pageWidth: Math.max(140, Math.round(baseWidth * zoom)),
+    pageHeight: Math.max(180, Math.round(baseHeight * zoom)),
     isPortrait,
     ready: true,
   };
