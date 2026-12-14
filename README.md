@@ -16,6 +16,14 @@ npm run build
 npm run preview
 ```
 
+## Deploying to GitHub Pages
+
+The repository includes `.github/workflows/deploy.yml` and relative asset paths (`base: "./"` in `vite.config.ts`):
+
+1. Push your code to the `main` branch on GitHub.
+2. In your GitHub repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. The workflow builds `dist/` and publishes the site to `https://<username>.github.io/<repo-name>/`.
+
 ## Features
 
 - **PDF and EPUB support:** Open both `.pdf` and `.epub` files in the same realistic page-flip book reader, with multi-file drag-and-drop and password prompt support for protected PDFs.
